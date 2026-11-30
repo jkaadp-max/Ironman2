@@ -64,6 +64,23 @@ jobs:
           mkdir -p android/app/src/main/java/com/jarvis/assistant
           cp android-native/app/src/main/java/com/jarvis/assistant/*.java android/app/src/main/java/com/jarvis/assistant/
 
+      - name: Register JARVIS native plugin
+        run: |
+          cat > android/app/src/main/java/com/jarvis/assistant/MainActivity.java <<'JAVA'
+          package com.jarvis.assistant;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(JarvisNativePlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
+
       - name: Sync web app into Android
         run: npx cap sync android
 
