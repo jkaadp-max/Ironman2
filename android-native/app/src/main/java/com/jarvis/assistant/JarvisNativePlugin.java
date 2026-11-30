@@ -1,5 +1,6 @@
 package com.jarvis.assistant;
 
+import android.Manifest;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.AlarmClock;
@@ -9,9 +10,31 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
-@CapacitorPlugin(name = "JarvisNative")
+@CapacitorPlugin(name = "JarvisNative", permissions = {@Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})})
 public class JarvisNativePlugin extends Plugin {
+    @PluginMethod
+    public void requestMicrophonePermission(PluginCall call) {
+        if (getPermissionState("microphone") == com.getcapacitor.PermissionState.GRANTED) {
+            JSObject result = new JSObject();
+            result.put("granted", true);
+            call.resolve(result);
+        } else {
+            requestPermissionForAlias("microphone", call, "microphonePermissionCallback");
+        }
+    }
+
+    @PermissionCallback
+    private void microphonePermissionCallback(PluginCall call) {
+        JSObject result = new JSObject();
+        boolean granted = getPermissionState("microphone") == com.getcapacitor.PermissionState.GRANTED;
+        result.put("granted", granted);
+        if (granted) call.resolve(result);
+        else call.reject("Microphone permission was not granted. Enable it in Android Settings > Apps > JARVIS > Permissions.");
+    }
+
     @PluginMethod
     public void openApp(PluginCall call) {
         String name = call.getString("name", "").trim().toLowerCase();
