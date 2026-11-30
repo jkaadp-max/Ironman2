@@ -3,6 +3,8 @@ package com.jarvis.assistant;
 import android.Manifest;
 import android.app.Activity;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.AlarmClock;
@@ -19,6 +21,36 @@ import com.getcapacitor.annotation.ActivityCallback;
 
 @CapacitorPlugin(name = "JarvisNative", permissions = {@Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})})
 public class JarvisNativePlugin extends Plugin {
+    private TextToSpeech textToSpeech;
+    private boolean textToSpeechReady = false;
+
+    @Override
+    public void load() {
+        super.load();
+        textToSpeech = new TextToSpeech(getContext(), result -> {
+            if (result == TextToSpeech.SUCCESS) {
+                textToSpeechReady = true;
+                textToSpeech.setLanguage(Locale.forLanguageTag("en-IN"));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void speakText(PluginCall call) {
+        String text = call.getString("text", "").trim();
+        if (text.isEmpty()) {
+            call.reject("There is no text to speak.");
+            return;
+        }
+        if (textToSpeech == null || !textToSpeechReady) {
+            call.reject("Android text-to-speech is still starting. Try again.");
+            return;
+        }
+        int result = textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-" + System.currentTimeMillis());
+        if (result == TextToSpeech.ERROR) call.reject("Android could not speak this reply.");
+        else call.resolve();
+    }
+
     @PluginMethod
     public void requestMicrophonePermission(PluginCall call) {
         if (getPermissionState("microphone") == com.getcapacitor.PermissionState.GRANTED) {
