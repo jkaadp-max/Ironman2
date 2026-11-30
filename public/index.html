@@ -90,20 +90,23 @@ $('#chat-form').addEventListener('submit',e=>{e.preventDefault();send($('#prompt
 $('#speak').addEventListener('click',()=>{voiceReplies=!voiceReplies;$('#speak').textContent='🔊 Voice replies: '+(voiceReplies?'on':'off');if(!voiceReplies)speechSynthesis.cancel();});
 $('#clear').addEventListener('click',()=>{messages.replaceChildren();speechSynthesis.cancel();});
 $('#mic').addEventListener('click',async()=>{
-  if(listening){recognition.stop();return;}
+  if(listening){return;}
   const native=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.JarvisNative;
-  if(native&&native.requestMicrophonePermission){
-    try{await native.requestMicrophonePermission();}
-    catch(e){add(e.message||'Please allow microphone permission in Android Settings.','system');return;}
+  if(native&&native.startVoiceRecognition){
+    try{
+      await native.requestMicrophonePermission();
+      listening=true;$('#mic').textContent='■ Listening…';status.textContent='LISTENING…';
+      const result=await native.startVoiceRecognition();
+      listening=false;$('#mic').textContent='🎙 Start listening';status.textContent='READY';
+      if(result&&result.transcript)send(result.transcript);
+      else add('I did not receive speech. Please try again.','system');
+    }catch(e){
+      listening=false;$('#mic').textContent='🎙 Start listening';status.textContent='READY';
+      add(e.message||'Android voice recognition failed.','system');
+    }
+    return;
   }
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){add('Android microphone permission is available, but speech recognition is not supported by this app WebView yet. Use the text box for now; a native voice-recognition update is needed.','system');return;}
-  recognition=new SR();recognition.lang='en-IN';recognition.interimResults=false;
-  recognition.onstart=()=>{listening=true;$('#mic').textContent='■ Stop listening';status.textContent='LISTENING…';};
-  recognition.onend=()=>{listening=false;$('#mic').textContent='🎙 Start listening';status.textContent='READY';};
-  recognition.onerror=()=>add('Microphone or speech-recognition error. Check permission and try again.','system');
-  recognition.onresult=e=>send(e.results[0][0].transcript);
-  try{recognition.start();}catch(e){add(e.message||'Could not start voice recognition.','system');}
+  add('Native Android voice recognition is not available in this APK.','system');
 });
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script></body></html>
