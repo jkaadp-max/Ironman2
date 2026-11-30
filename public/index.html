@@ -47,8 +47,7 @@ const DEFAULT_API_URL='https://jarvis-ai-backend-3aip.onrender.com';
 $('#api-url').value=savedApiUrl;
 function apiBase(){
   const saved=localStorage.getItem('jarvis.apiBaseUrl');
-  if(saved)return saved.replace(/\/+$/,'');
-  return location.hostname!=='localhost' && location.hostname!=='127.0.0.1' ? location.origin : '';
+  return (saved||DEFAULT_API_URL).trim().replace(/\/+$/,'');
 }
 $('#save-api').addEventListener('click',()=>{
   const value=$('#api-url').value.trim().replace(/\/+$/,'');
@@ -91,7 +90,7 @@ if(t.includes('date'))return 'Today is '+new Date().toLocaleDateString()+'.';
 if(t==='stop speaking'||t==='be quiet'){speechSynthesis.cancel();return 'Voice output stopped.';}return null;}
 async function send(text){if(!text.trim())return;add(text,'user');$('#prompt').value='';const local=await localCommand(text);if(local){add(local);say(local);return;}
 const base=apiBase();if(!base){const msg='Set your hosted JARVIS server URL in Connection settings before using AI chat.';add(msg);say(msg);return;}
-$('#send').disabled=true;status.textContent='THINKING…';try{const res=await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const data=await res.json();if(!res.ok)throw new Error(data.error||'AI service unavailable');const answer=data.reply||'I did not receive a reply.';add(answer);say(answer);}catch(e){const msg=e.message.includes('Failed to fetch')?'AI backend is not running yet. Start the server and configure OPENAI_API_KEY.':e.message;add(msg);say(msg);}finally{$('#send').disabled=false;status.textContent='READY • VOICE + CHAT';}}
+$('#send').disabled=true;status.textContent='THINKING…';try{const res=await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const data=await res.json();if(!res.ok)throw new Error(data.error||'AI service unavailable');const answer=data.reply||'I did not receive a reply.';add(answer);say(answer);}catch(e){const msg=e.message==='Failed to fetch'?'Could not reach the JARVIS server. Check your internet connection and server address, then try again.':e.message;add(msg);say(msg);}finally{$('#send').disabled=false;status.textContent='READY • VOICE + CHAT';}}
 $('#chat-form').addEventListener('submit',e=>{e.preventDefault();send($('#prompt').value);});
 $('#speak').addEventListener('click',()=>{voiceReplies=!voiceReplies;$('#speak').textContent='🔊 Voice replies: '+(voiceReplies?'on':'off');if(!voiceReplies)speechSynthesis.cancel();});
 $('#clear').addEventListener('click',()=>{messages.replaceChildren();speechSynthesis.cancel();});
