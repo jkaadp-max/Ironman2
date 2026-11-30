@@ -61,8 +61,13 @@ $('#save-api').addEventListener('click',()=>{
   add('Server address saved on this device.','system');
 });
 function add(text,who='assistant'){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;messages.append(el);messages.scrollTop=messages.scrollHeight;}
-function say(text){if(!voiceReplies||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1; speechSynthesis.speak(u);}
-function localCommand(text){const t=text.toLowerCase().trim();if(['hello','hi','hey jarvis'].includes(t))return "Hello! I'm online. What can I help you with?";
+function say(text){
+  if(!voiceReplies)return;
+  const native=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.JarvisNative;
+  if(native&&native.speakText){native.speakText({text}).catch(()=>{if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;speechSynthesis.speak(u);}});return;}
+  if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;speechSynthesis.speak(u);}
+}
+function localCommand(text){const t=text.toLowerCase().trim();if(/^(hello|hi|hey)( jarvis)?[!. ]*$/.test(t))return "Hello! I'm online. What can I help you with?";
 if(t==='help'||t.includes('what can you do'))return "I can chat when the AI backend is connected. Locally, try: time, date, help, or stop speaking.";
 if(t.includes('time'))return 'The time is '+new Date().toLocaleTimeString()+'.';
 if(t.includes('date'))return 'Today is '+new Date().toLocaleDateString()+'.';
