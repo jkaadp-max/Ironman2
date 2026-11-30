@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "public/**"
+      - "android-native/**"
       - "server.js"
       - "package.json"
       - "package-lock.json"
@@ -38,6 +39,11 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Add JARVIS native Android bridge
+        run: |
+          mkdir -p android/app/src/main/java/com/jarvis/assistant
+          cp android-native/app/src/main/java/com/jarvis/assistant/*.java android/app/src/main/java/com/jarvis/assistant/
 
       - name: Sync web app into Android
         run: npx cap sync android
