@@ -1,6 +1,8 @@
 package com.jarvis.assistant;
 
 import android.Manifest;
+import android.app.Activity;
+import android.speech.RecognizerIntent;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.AlarmClock;
@@ -8,10 +10,12 @@ import android.telephony.PhoneNumberUtils;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.ActivityResult;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.annotation.ActivityCallback;
 
 @CapacitorPlugin(name = "JarvisNative", permissions = {@Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})})
 public class JarvisNativePlugin extends Plugin {
@@ -33,6 +37,40 @@ public class JarvisNativePlugin extends Plugin {
         result.put("granted", granted);
         if (granted) call.resolve(result);
         else call.reject("Microphone permission was not granted. Enable it in Android Settings > Apps > JARVIS > Permissions.");
+    }
+
+    @PluginMethod
+    public void startVoiceRecognition(PluginCall call) {
+        if (getPermissionState("microphone") != com.getcapacitor.PermissionState.GRANTED) {
+            call.reject("Microphone permission is required. Tap the microphone and allow access.");
+            return;
+        }
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to JARVIS");
+        try {
+            startActivityForResult(call, intent, "voiceRecognitionResult");
+        } catch (Exception e) {
+            call.reject("No Android speech recognition service is available on this device.");
+        }
+    }
+
+    @ActivityCallback
+    private void voiceRecognitionResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("Voice recognition was cancelled or did not return a result.");
+            return;
+        }
+        java.util.ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (matches == null || matches.isEmpty()) {
+            call.reject("No speech was detected. Please try again.");
+            return;
+        }
+        JSObject response = new JSObject();
+        response.put("transcript", matches.get(0));
+        call.resolve(response);
     }
 
     @PluginMethod
