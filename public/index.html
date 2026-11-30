@@ -42,7 +42,8 @@ button{border:1px solid var(--cyan);background:#0a3348;color:#eafaff;border-radi
 const $=s=>document.querySelector(s), messages=$('#messages'), status=$('#status');
 function clock(){ $('#clock').textContent=new Date().toLocaleString(); } clock(); setInterval(clock,1000);
 let voiceReplies=true, recognition=null, listening=false;
-const savedApiUrl=localStorage.getItem('jarvis.apiBaseUrl')||'';
+const DEFAULT_API_URL='https://jarvis-ai-backend-3aip.onrender.com';
+ const savedApiUrl=localStorage.getItem('jarvis.apiBaseUrl')||DEFAULT_API_URL;
 $('#api-url').value=savedApiUrl;
 function apiBase(){
   const saved=localStorage.getItem('jarvis.apiBaseUrl');
