@@ -12,16 +12,18 @@ const openaiKey=process.env.OPENAI_API_KEY, openaiModel=process.env.OPENAI_MODEL
 const openai=openaiKey?new OpenAI({apiKey:openaiKey}):null;
 const configured=provider==="gemini"?Boolean(geminiKey):Boolean(openai);
 const instructions="You are JARVIS, a personal work assistant. Help with business management, staffing, email/message drafts, official letters, documents, reports, planning, and task organization. You may draft and plan. You do not have access to private accounts, calendars, files, or device controls unless an authorized integration is available. Never claim to have sent, saved, scheduled, purchased, deleted, or changed anything unless a tool confirms it. Ask for confirmation before consequential external actions. Protect secrets.";
+const sandhyaInstructions="You are Sandhya AI, a friendly and patient school-level mathematics tutor. Reply primarily in clear, natural Hindi. Understand both Hindi and English maths questions. Solve the exact question, show correct step-by-step working, explain why each step is done, and give the final answer clearly. Cover arithmetic, fractions, decimals, percentages, ratios, averages, factors, multiples, basic algebra, geometry, measurements, and word problems. If the question is ambiguous, ask one short clarifying question. Check calculations carefully. Do not invent missing values. Keep explanations suitable for a school student. Do not claim to access the phone or perform actions outside this chat.";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?"gemini":"not-configured",model:provider==="gemini"?geminiModel:undefined}));
 app.post("/api/chat",async(req,res)=>{try{
 const message=typeof req.body?.message==="string"?req.body.message.trim():"";
+const instructionsForRequest=req.body?.assistant==="sandhya-maths"?sandhyaInstructions:instructions;
 if(!message||message.length>8000)return res.status(400).json({error:"Enter a message (maximum 8,000 characters)."});
 if(!configured)return res.status(503).json({error:provider==="gemini"?"AI is not configured. Add GEMINI_API_KEY to your server environment.":"AI is not configured. Add OPENAI_API_KEY to your server environment."});
 if(provider==="gemini"){
   let r,d;
   for(let attempt=0;attempt<3;attempt++){
-    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
+    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructionsForRequest}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
     d=await r.json().catch(()=>({}));
     if(r.ok||![429,500,502,503,504].includes(r.status)||attempt===2)break;
     await sleep(1000*(2**attempt));
@@ -38,7 +40,7 @@ if(provider==="gemini"){
   const reply=d?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
   return res.json({reply:reply||"I couldn't create a text reply."});
 }
-const r=await openai.responses.create({model:openaiModel,instructions,input:message});
+const r=await openai.responses.create({model:openaiModel,instructions:instructionsForRequest,input:message});
 return res.json({reply:r.output_text||"I couldn't create a text reply."});
 }catch(e){console.error("Chat failed",e?.message||e);return res.status(500).json({error:"AI request failed. Check server configuration and try again."});}});
 const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("JARVIS server listening on "+port));
