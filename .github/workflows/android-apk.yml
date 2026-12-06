@@ -3,10 +3,24 @@ name: Build JARVIS Android APK
 on:
   workflow_dispatch:
   push:
+    branches: [main, openjarvis-inspired-agent]
+    paths:
+      - "public/**"
+      - "android-native/**"
+      - "agent/**"
+      - "index.html"
+      - "server.js"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
     branches: [main]
     paths:
       - "public/**"
       - "android-native/**"
+      - "agent/**"
+      - "index.html"
       - "server.js"
       - "package.json"
       - "package-lock.json"

@@ -46,6 +46,12 @@ public class JarvisNativePlugin extends Plugin {
             call.reject("Android text-to-speech is still starting. Try again.");
             return;
         }
+        String language = call.getString("language", "en-IN");
+        int languageResult = textToSpeech.setLanguage(Locale.forLanguageTag(language));
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            call.reject("The selected text-to-speech language is not installed on this device.");
+            return;
+        }
         int result = textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-" + System.currentTimeMillis());
         if (result == TextToSpeech.ERROR) call.reject("Android could not speak this reply.");
         else call.resolve();
@@ -79,7 +85,9 @@ public class JarvisNativePlugin extends Plugin {
         }
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+        String language = call.getString("language", "en-IN");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to JARVIS");
         try {
             startActivityForResult(call, intent, "voiceRecognitionResult");
