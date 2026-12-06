@@ -7,7 +7,7 @@ import android.speech.tts.TextToSpeech;
 import java.util.Locale;
 import android.content.Intent;
 import android.net.Uri;
-import android.provider.AlarmClock;
+import android.provider.AlarmClock;\nimport android.provider.CalendarContract;
 import android.telephony.PhoneNumberUtils;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -134,11 +134,43 @@ public class JarvisNativePlugin extends Plugin {
                 getActivity().startActivity(sms);
                 call.resolve(); return;
         }
-        if (pkg == null) { call.reject("I don't have a launcher shortcut for that app yet. Try Settings, Camera, Chrome, YouTube, Maps, Calculator, Phone, or Messages."); return; }
+        if (pkg == null) {
+            android.content.pm.PackageManager pm = getContext().getPackageManager();
+            for (android.content.pm.ApplicationInfo app : pm.getInstalledApplications(0)) {
+                String label = pm.getApplicationLabel(app).toString().toLowerCase().trim();
+                if (label.equals(name) || label.contains(name) || name.contains(label)) {
+                    Intent candidate = pm.getLaunchIntentForPackage(app.packageName);
+                    if (candidate != null) { pkg = app.packageName; break; }
+                }
+            }
+        }
+        if (pkg == null) { call.reject("I couldn't find an installed app named " + name + ". Check the app name and try again."); return; }
         Intent launch = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch == null) { call.reject("That app is not installed or Android does not expose it."); return; }
         getActivity().startActivity(launch);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void setReminder(PluginCall call) {
+        String title = call.getString("title", "").trim();
+        Long beginTime = call.getLong("beginTime");
+        if (title.isEmpty() || beginTime == null || beginTime <= System.currentTimeMillis()) {
+            call.reject("Please provide a reminder title and a future time.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_INSERT);
+        intent.setData(CalendarContract.Events.CONTENT_URI);
+        intent.putExtra(CalendarContract.Events.TITLE, title);
+        intent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginTime);
+        intent.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, beginTime + 30 * 60 * 1000L);
+        intent.putExtra(CalendarContract.Events.ALL_DAY, false);
+        try {
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No calendar app is available to save this reminder.");
+        }
     }
 
     @PluginMethod
