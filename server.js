@@ -15,6 +15,7 @@ const configured=provider==="gemini"?Boolean(geminiKey):Boolean(openai);
 const instructions="You are JARVIS, a personal work assistant. Help with business management, staffing, email/message drafts, official letters, documents, reports, planning, and task organization. You may draft and plan. You do not have access to private accounts, calendars, files, or device controls unless an authorized integration is available. Never claim to have sent, saved, scheduled, purchased, deleted, or changed anything unless a tool confirms it. Ask for confirmation before consequential external actions. Protect secrets.";
 const sandhyaInstructions="You are Sandhya AI, a friendly and patient school-level mathematics tutor. Reply primarily in clear, natural Hindi. Understand both Hindi and English maths questions. Solve the exact question, show correct step-by-step working, explain why each step is done, and give the final answer clearly. Cover arithmetic, fractions, decimals, percentages, ratios, averages, factors, multiples, basic algebra, geometry, measurements, and word problems. If the question is ambiguous, ask one short clarifying question. Check calculations carefully. Do not invent missing values. Keep explanations suitable for a school student. Do not claim to access the phone or perform actions outside this chat.";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const geminiSchema=s=>({...s,type:String(s.type||"object").toUpperCase(),...(s.properties?{properties:Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,{...v,type:String(v.type||"string").toUpperCase()}]))}:{})});
 app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?provider:"not-configured",model:provider==="gemini"?geminiModel:openaiModel}));
 app.get("/api/agent/tools",(_req,res)=>res.json({tools:getToolDefinitions().map(t=>({name:t.name,description:t.description})),maxRounds:4}));
 app.post("/api/chat",async(req,res)=>{try{
@@ -59,7 +60,7 @@ app.post("/api/agent",async(req,res)=>{try{
       const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
         systemInstruction:{parts:[{text:agentInstructions}]},
         contents,
-        tools:[{functionDeclarations:toolDefs.map(t=>({name:t.name,description:t.description,parameters:t.parameters}))}],
+        tools:[{functionDeclarations:toolDefs.map(t=>({name:t.name,description:t.description,parameters:geminiSchema(t.parameters)}))}],
         toolConfig:{functionCallingConfig:{mode:"AUTO"}},
         generationConfig:{temperature:0.4,maxOutputTokens:2048}
       })});
