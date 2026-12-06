@@ -77,6 +77,21 @@ if(t==='stop speaking'||t==='be quiet'){speechSynthesis.cancel();return 'Voice o
 async function nativeAction(method, options){const api=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.JarvisNative;if(!api||!api[method]){add('This phone action is available in the installed Android APK, not in the browser preview.','system');return false;}try{await api[method](options);return true;}catch(e){add(e.message||'Android could not complete that action.','system');return false;}}
 async function localCommand(text){const t=text.toLowerCase().trim();
 if(t.startsWith('open ')){const app=t.slice(5).trim();const ok=await nativeAction('openApp',{name:app});return ok?'Opening '+app+'.': 'I could not open that app.';}
+const reminder=t.match(/^remind me to (.+?) (?:at )?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?(?: today| tomorrow)?$/);
+if(reminder){
+  const task=reminder[1].replace(/\\s+(today|tomorrow)$/,'').trim();
+  let hour=Number(reminder[2]), minute=Number(reminder[3]||0);
+  const meridiem=reminder[4];
+  if(meridiem==='pm'&&hour<12)hour+=12;
+  if(meridiem==='am'&&hour===12)hour=0;
+  if(hour>23||minute>59)return 'Please say a valid reminder time, for example: remind me to study at 6 pm.';
+  const when=new Date();
+  if(/\\btomorrow\\b/.test(t))when.setDate(when.getDate()+1);
+  when.setHours(hour,minute,0,0);
+  if(when.getTime()<=Date.now())when.setDate(when.getDate()+1);
+  const ok=await nativeAction('setReminder',{title:task,beginTime:when.getTime()});
+  return ok?'Opening your calendar to review and save this reminder.':'I could not open the calendar.';
+}
 const alarm=t.match(/(?:set )?alarm for (\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
 if(alarm){let h=Number(alarm[1]),m=Number(alarm[2]||0);if(alarm[3]==='pm'&&h<12)h+=12;if(alarm[3]==='am'&&h===12)h=0;if(h>23||m>59)return 'Please say a valid alarm time.';const ok=await nativeAction('setAlarm',{hour:h,minute:m,label:'JARVIS alarm'});return ok?'Opening the clock app so you can confirm the alarm.':'I could not open the clock app.';}
 const call=t.match(/^(?:call|dial)\s+([+\d][\d\s-]{5,})$/);
@@ -92,7 +107,7 @@ if(t.includes('date'))return 'Today is '+new Date().toLocaleDateString()+'.';
 if(t==='stop speaking'||t==='be quiet'){speechSynthesis.cancel();return 'Voice output stopped.';}return null;}
 async function send(text){if(!text.trim())return;add(text,'user');$('#prompt').value='';const local=await localCommand(text);if(local){add(local);say(local);return;}
 const base=apiBase();if(!base){const msg='Set your hosted JARVIS server URL in Connection settings before using AI chat.';add(msg);say(msg);return;}
-$('#send').disabled=true;status.textContent='THINKING…';try{const res=await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const data=await res.json();if(!res.ok)throw new Error(data.error||'AI service unavailable');const answer=data.reply||'I did not receive a reply.';add(answer);say(answer);}catch(e){const msg=e.message==='Failed to fetch'?'Could not reach the JARVIS server. Check your internet connection and server address, then try again.':e.message;add(msg);say(msg);}finally{$('#send').disabled=false;status.textContent='READY • VOICE + CHAT';}}
+$('#send').disabled=true;status.textContent='THINKING…';try{const res=await fetch(base+'/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,language:(document.documentElement.lang==='hi'?'hi':'en')})});const data=await res.json();if(!res.ok)throw new Error(data.error||'AI service unavailable');const answer=data.reply||'I did not receive a reply.';add(answer);say(answer);}catch(e){const msg=e.message==='Failed to fetch'?'Could not reach the JARVIS server. Check your internet connection and server address, then try again.':e.message;add(msg);say(msg);}finally{$('#send').disabled=false;status.textContent='READY • VOICE + CHAT';}}
 $('#chat-form').addEventListener('submit',e=>{e.preventDefault();send($('#prompt').value);});
 $('#speak').addEventListener('click',()=>{voiceReplies=!voiceReplies;$('#speak').textContent='🔊 Voice replies: '+(voiceReplies?'on':'off');if(!voiceReplies)speechSynthesis.cancel();});
 $('#clear').addEventListener('click',()=>{messages.replaceChildren();speechSynthesis.cancel();});
