@@ -3,8 +3,8 @@ import cors from "cors";
 import OpenAI from "openai";
 const app=express();
 const origins=new Set((process.env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean));
-const local=new Set(["capacitor://localhost","https://localhost","http://localhost"]);
-app.use(cors({origin(o,cb){if(!o||local.has(o)||origins.has(o))return cb(null,true);cb(new Error("App origin not allowed by CORS."));},methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type"]}));
+const isLocalAppOrigin=o=>{try{const u=new URL(o);return ["localhost","127.0.0.1"].includes(u.hostname)&&["http:","https:","capacitor:","ionic:"].includes(u.protocol);}catch{return false;}};
+app.use(cors({origin(o,cb){if(!o||isLocalAppOrigin(o)||origins.has(o))return cb(null,true);console.warn("Blocked CORS origin:",o);cb(new Error("App origin not allowed by CORS."));},methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type"]}));
 app.use(express.json({limit:"1mb"}));app.use(express.static("public"));
 const provider=(process.env.AI_PROVIDER||(process.env.GEMINI_API_KEY?"gemini":"openai")).toLowerCase();
 const geminiKey=process.env.GEMINI_API_KEY, geminiModel=process.env.GEMINI_MODEL||"gemini-3.8-flash";
@@ -44,3 +44,6 @@ const r=await openai.responses.create({model:openaiModel,instructions:instructio
 return res.json({reply:r.output_text||"I couldn't create a text reply."});
 }catch(e){console.error("Chat failed",e?.message||e);return res.status(500).json({error:"AI request failed. Check server configuration and try again."});}});
 const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("JARVIS server listening on "+port));
+
+// Return a readable JSON response for rejected browser origins instead of an Express HTML error page.
+app.use((err,_req,res,_next)=>{if(err?.message==="App origin not allowed by CORS.")return res.status(403).json({error:"This app origin is not allowed. Open the installed JARVIS app or configure CORS_ORIGINS on the server."});console.error("Unhandled server error",err?.message||err);return res.status(500).json({error:"Server error. Please try again."});});
