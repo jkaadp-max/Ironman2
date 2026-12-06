@@ -50,3 +50,17 @@ This build supports AI conversation, drafting and planning. It does not yet auto
 
 ## Security
 Never commit API keys, passwords, access tokens, or `.env` files. Configure secrets in Render. Do not put provider keys in Android/browser code.
+
+
+## OpenJarvis-inspired agent (development branch)
+
+A separate development branch, `openjarvis-inspired-agent`, adds an agent tool loop without replacing the existing app:
+- `POST /api/agent` runs a bounded agent loop (maximum four model/tool rounds).
+- `GET /api/agent/tools` lists the enabled tools.
+- Initial tools: safe arithmetic calculator and India-local date/time.
+- The Android/browser interface now sends JARVIS messages to `/api/agent`.
+- Provider credentials remain server-side.
+
+This is an initial integration layer, not a full copy of the OpenJarvis repository. It follows the broad modular architecture and does not copy upstream source files. It is not yet a continuously running phone-control agent; persistent memory, speech permission/native Android work, retrieval, and authorized app integrations remain future stages. See [agent/README.md](agent/README.md).
+
+OpenJarvis upstream: https://github.com/open-jarvis/OpenJarvis (Apache-2.0).
