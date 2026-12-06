@@ -64,6 +64,14 @@ jobs:
           root = tree.getroot()
           ns = "{http://schemas.android.com/apk/res/android}"
           permission = "android.permission.RECORD_AUDIO"
+          # Allow the launcher shortcut to discover installed apps by their visible names.
+          queries = root.find("queries")
+          if queries is None:
+              queries = ET.Element("queries")
+              root.insert(0, queries)
+          intent = ET.SubElement(queries, "intent")
+          ET.SubElement(intent, "action", {ns + "name": "android.intent.action.MAIN"})
+          ET.SubElement(intent, "category", {ns + "name": "android.intent.category.LAUNCHER"})
           existing = [node.get(ns + "name") for node in root.findall("uses-permission")]
           if permission not in existing:
               node = ET.Element("uses-permission")
