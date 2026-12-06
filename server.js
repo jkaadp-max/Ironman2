@@ -16,7 +16,7 @@ const instructions="You are JARVIS, a personal work assistant. Help with busines
 const sandhyaInstructions="You are Sandhya AI, a friendly and patient school-level mathematics tutor. Reply primarily in clear, natural Hindi. Understand both Hindi and English maths questions. Solve the exact question, show correct step-by-step working, explain why each step is done, and give the final answer clearly. Cover arithmetic, fractions, decimals, percentages, ratios, averages, factors, multiples, basic algebra, geometry, measurements, and word problems. If the question is ambiguous, ask one short clarifying question. Check calculations carefully. Do not invent missing values. Keep explanations suitable for a school student. Do not claim to access the phone or perform actions outside this chat.";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const geminiSchema=s=>({...s,type:String(s.type||"object").toUpperCase(),...(s.properties?{properties:Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,{...v,type:String(v.type||"string").toUpperCase()}]))}:{})});
-app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?provider:"not-configured",model:provider==="gemini"?geminiModel:openaiModel}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?provider:"not-configured",models:{gemini:Boolean(geminiKey),openai:Boolean(openaiKey)}}));
 app.get("/api/agent/tools",(_req,res)=>res.json({tools:getToolDefinitions().map(t=>({name:t.name,description:t.description})),maxRounds:4}));
 app.post("/api/chat",async(req,res)=>{try{
 const message=typeof req.body?.message==="string"?req.body.message.trim():"";
@@ -26,7 +26,7 @@ if(!configured)return res.status(503).json({error:provider==="gemini"?"AI is not
 if(provider==="gemini"){
   let r,d;
   for(let attempt=0;attempt<3;attempt++){
-    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructionsForRequest}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
+    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(activeModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructionsForRequest}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
     d=await r.json().catch(()=>({}));
     if(r.ok||![429,500,502,503,504].includes(r.status)||attempt===2)break;
     await sleep(1000*(2**attempt));
@@ -50,14 +50,19 @@ return res.json({reply:r.output_text||"I couldn't create a text reply."});
 // OpenJarvis-inspired agent endpoint: bounded model/tool loop with a strict tool allow-list.
 app.post("/api/agent",async(req,res)=>{try{
   const message=typeof req.body?.message==="string"?req.body.message.trim():"";
+  const activeProvider=["gemini","openai"].includes(req.body?.provider)?req.body.provider:provider;
+  const activeConfigured=activeProvider==="gemini"?Boolean(geminiKey):Boolean(openai);
+  const activeModel=activeProvider==="gemini"?geminiModel:openaiModel;
+  const history=Array.isArray(req.body?.history)?req.body.history.slice(-12).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&m.content.length<=4000):[];
+  const language=req.body?.language==="hi"?"Hindi":"English";
   if(!message||message.length>8000)return res.status(400).json({error:"Enter a message (maximum 8,000 characters)."});
-  if(!configured)return res.status(503).json({error:"AI is not configured. Add a provider API key to the server environment."});
+  if(!activeConfigured)return res.status(503).json({error:"The selected AI provider is not configured. Add its API key in Render environment settings."});
   const toolDefs=getToolDefinitions();
-  const agentInstructions=instructions+" You can use the available tools when useful. Only use tools from the supplied list. Explain calculations clearly. Do not imply that you can control the user's phone or access external accounts.";
-  if(provider==="gemini"){
-    let contents=[{role:"user",parts:[{text:message}]}];
+  const agentInstructions=instructions+" Respond in "+language+" unless the user explicitly asks for another language. You can use the available tools when useful. Only use tools from the supplied list. Explain calculations clearly. Do not imply that you can control the user's phone or access external accounts.";
+  if(activeProvider==="gemini"){
+    let contents=[...history.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),{role:"user",parts:[{text:message}]}];
     for(let round=0;round<4;round++){
-      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
+      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(activeModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
         systemInstruction:{parts:[{text:agentInstructions}]},
         contents,
         tools:[{functionDeclarations:toolDefs.map(t=>({name:t.name,description:t.description,parameters:geminiSchema(t.parameters)}))}],
@@ -81,9 +86,9 @@ app.post("/api/agent",async(req,res)=>{try{
     return res.json({reply:"I reached the safe tool-use limit for this request. Please narrow the task and try again.",rounds:4});
   }
   const tools=toolDefs.map(t=>({type:"function",function:{name:t.name,description:t.description,parameters:t.parameters}}));
-  const messages=[{role:"system",content:agentInstructions},{role:"user",content:message}];
+  const messages=[{role:"system",content:agentInstructions},...history.map(m=>({role:m.role,content:m.content})),{role:"user",content:message}];
   for(let round=0;round<4;round++){
-    const completion=await openai.chat.completions.create({model:openaiModel,messages,tools,tool_choice:"auto"});
+    const completion=await openai.chat.completions.create({model:activeModel,messages,tools,tool_choice:"auto"});
     const choice=completion.choices?.[0]?.message;
     if(!choice)return res.json({reply:"I couldn't create a text reply."});
     messages.push(choice);
