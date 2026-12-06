@@ -4,8 +4,8 @@ import OpenAI from "openai";
 import { getToolDefinitions, executeTool } from "./agent/runtime.js";
 const app=express();
 const origins=new Set((process.env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean));
-const local=new Set(["capacitor://localhost","https://localhost","http://localhost"]);
-app.use(cors({origin(o,cb){if(!o||local.has(o)||origins.has(o))return cb(null,true);cb(new Error("App origin not allowed by CORS."));},methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type"]}));
+const isLocalAppOrigin=o=>{try{const u=new URL(o);return ["localhost","127.0.0.1"].includes(u.hostname)&&["http:","https:","capacitor:","ionic:"].includes(u.protocol);}catch{return false;}};
+app.use(cors({origin(o,cb){if(!o||isLocalAppOrigin(o)||origins.has(o))return cb(null,true);console.warn("Blocked CORS origin:",o);cb(new Error("App origin not allowed by CORS."));},methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type"]}));
 app.use(express.json({limit:"1mb"}));app.use(express.static("public"));
 const provider=(process.env.AI_PROVIDER||(process.env.GEMINI_API_KEY?"gemini":"openai")).toLowerCase();
 const geminiKey=process.env.GEMINI_API_KEY, geminiModel=process.env.GEMINI_MODEL||"gemini-2.5-flash";
@@ -26,7 +26,7 @@ if(!configured)return res.status(503).json({error:provider==="gemini"?"AI is not
 if(provider==="gemini"){
   let r,d;
   for(let attempt=0;attempt<3;attempt++){
-    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(activeModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructionsForRequest}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
+    r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({systemInstruction:{parts:[{text:instructionsForRequest}]},contents:[{role:"user",parts:[{text:message}]}],generationConfig:{temperature:0.6,maxOutputTokens:2048}})});
     d=await r.json().catch(()=>({}));
     if(r.ok||![429,500,502,503,504].includes(r.status)||attempt===2)break;
     await sleep(1000*(2**attempt));
@@ -104,3 +104,6 @@ app.post("/api/agent",async(req,res)=>{try{
 }catch(e){console.error("Agent failed",e?.message||e);return res.status(500).json({error:"Agent request failed. Check provider configuration and server logs."});}});
 
 const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("JARVIS server listening on "+port));
+
+// Return a readable JSON response for rejected browser origins instead of an Express HTML error page.
+app.use((err,_req,res,_next)=>{if(err?.message==="App origin not allowed by CORS.")return res.status(403).json({error:"This app origin is not allowed. Open the installed JARVIS app or configure CORS_ORIGINS on the server."});console.error("Unhandled server error",err?.message||err);return res.status(500).json({error:"Server error. Please try again."});});
