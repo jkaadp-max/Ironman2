@@ -1,20 +1,22 @@
 import express from "express";
 import cors from "cors";
 import OpenAI from "openai";
+import { getToolDefinitions, executeTool } from "./agent/runtime.js";
 const app=express();
 const origins=new Set((process.env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean));
 const local=new Set(["capacitor://localhost","https://localhost","http://localhost"]);
 app.use(cors({origin(o,cb){if(!o||local.has(o)||origins.has(o))return cb(null,true);cb(new Error("App origin not allowed by CORS."));},methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type"]}));
 app.use(express.json({limit:"1mb"}));app.use(express.static("public"));
 const provider=(process.env.AI_PROVIDER||(process.env.GEMINI_API_KEY?"gemini":"openai")).toLowerCase();
-const geminiKey=process.env.GEMINI_API_KEY, geminiModel=process.env.GEMINI_MODEL||"gemini-3.8-flash";
-const openaiKey=process.env.OPENAI_API_KEY, openaiModel=process.env.OPENAI_MODEL||"gpt-6.2-astra";
+const geminiKey=process.env.GEMINI_API_KEY, geminiModel=process.env.GEMINI_MODEL||"gemini-2.5-flash";
+const openaiKey=process.env.OPENAI_API_KEY, openaiModel=process.env.OPENAI_MODEL||"gpt-4o-mini";
 const openai=openaiKey?new OpenAI({apiKey:openaiKey}):null;
 const configured=provider==="gemini"?Boolean(geminiKey):Boolean(openai);
 const instructions="You are JARVIS, a personal work assistant. Help with business management, staffing, email/message drafts, official letters, documents, reports, planning, and task organization. You may draft and plan. You do not have access to private accounts, calendars, files, or device controls unless an authorized integration is available. Never claim to have sent, saved, scheduled, purchased, deleted, or changed anything unless a tool confirms it. Ask for confirmation before consequential external actions. Protect secrets.";
 const sandhyaInstructions="You are Sandhya AI, a friendly and patient school-level mathematics tutor. Reply primarily in clear, natural Hindi. Understand both Hindi and English maths questions. Solve the exact question, show correct step-by-step working, explain why each step is done, and give the final answer clearly. Cover arithmetic, fractions, decimals, percentages, ratios, averages, factors, multiples, basic algebra, geometry, measurements, and word problems. If the question is ambiguous, ask one short clarifying question. Check calculations carefully. Do not invent missing values. Keep explanations suitable for a school student. Do not claim to access the phone or perform actions outside this chat.";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?"gemini":"not-configured",model:provider==="gemini"?geminiModel:undefined}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:configured,provider:configured?provider:"not-configured",model:provider==="gemini"?geminiModel:openaiModel}));
+app.get("/api/agent/tools",(_req,res)=>res.json({tools:getToolDefinitions().map(t=>({name:t.name,description:t.description})),maxRounds:4}));
 app.post("/api/chat",async(req,res)=>{try{
 const message=typeof req.body?.message==="string"?req.body.message.trim():"";
 const instructionsForRequest=req.body?.assistant==="sandhya-maths"?sandhyaInstructions:instructions;
@@ -43,4 +45,56 @@ if(provider==="gemini"){
 const r=await openai.responses.create({model:openaiModel,instructions:instructionsForRequest,input:message});
 return res.json({reply:r.output_text||"I couldn't create a text reply."});
 }catch(e){console.error("Chat failed",e?.message||e);return res.status(500).json({error:"AI request failed. Check server configuration and try again."});}});
+
+// OpenJarvis-inspired agent endpoint: bounded model/tool loop with a strict tool allow-list.
+app.post("/api/agent",async(req,res)=>{try{
+  const message=typeof req.body?.message==="string"?req.body.message.trim():"";
+  if(!message||message.length>8000)return res.status(400).json({error:"Enter a message (maximum 8,000 characters)."});
+  if(!configured)return res.status(503).json({error:"AI is not configured. Add a provider API key to the server environment."});
+  const toolDefs=getToolDefinitions();
+  const agentInstructions=instructions+" You can use the available tools when useful. Only use tools from the supplied list. Explain calculations clearly. Do not imply that you can control the user's phone or access external accounts.";
+  if(provider==="gemini"){
+    let contents=[{role:"user",parts:[{text:message}]}];
+    for(let round=0;round<4;round++){
+      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(geminiModel)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
+        systemInstruction:{parts:[{text:agentInstructions}]},
+        contents,
+        tools:[{functionDeclarations:toolDefs.map(t=>({name:t.name,description:t.description,parameters:t.parameters}))}],
+        toolConfig:{functionCallingConfig:{mode:"AUTO"}},
+        generationConfig:{temperature:0.4,maxOutputTokens:2048}
+      })});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok){console.error("Gemini agent error",response.status,data?.error?.message);return res.status(response.status===429?429:502).json({error:"The AI agent request failed. Check provider quota and server logs."});}
+      const modelContent=data?.candidates?.[0]?.content;
+      const parts=modelContent?.parts||[];
+      const calls=parts.filter(p=>p.functionCall?.name);
+      if(!calls.length){const reply=parts.map(p=>p.text||"").join("").trim();return res.json({reply:reply||"I couldn't create a text reply.",rounds:round+1});}
+      contents.push(modelContent);
+      const functionResponses=[];
+      for(const call of calls){
+        try{const result=await executeTool(call.functionCall.name,call.functionCall.args||{});functionResponses.push({functionResponse:{name:call.functionCall.name,response:result}});}
+        catch(error){functionResponses.push({functionResponse:{name:call.functionCall.name,response:{error:error.message||"Tool failed."}}});}
+      }
+      contents.push({role:"user",parts:functionResponses});
+    }
+    return res.json({reply:"I reached the safe tool-use limit for this request. Please narrow the task and try again.",rounds:4});
+  }
+  const tools=toolDefs.map(t=>({type:"function",function:{name:t.name,description:t.description,parameters:t.parameters}}));
+  const messages=[{role:"system",content:agentInstructions},{role:"user",content:message}];
+  for(let round=0;round<4;round++){
+    const completion=await openai.chat.completions.create({model:openaiModel,messages,tools,tool_choice:"auto"});
+    const choice=completion.choices?.[0]?.message;
+    if(!choice)return res.json({reply:"I couldn't create a text reply."});
+    messages.push(choice);
+    if(!choice.tool_calls?.length)return res.json({reply:choice.content||"I couldn't create a text reply.",rounds:round+1});
+    for(const call of choice.tool_calls){
+      let args={};
+      try{args=JSON.parse(call.function.arguments||"{}");}catch(_){}
+      try{const result=await executeTool(call.function.name,args);messages.push({role:"tool",tool_call_id:call.id,content:JSON.stringify(result)});}
+      catch(error){messages.push({role:"tool",tool_call_id:call.id,content:JSON.stringify({error:error.message||"Tool failed."})});}
+    }
+  }
+  return res.json({reply:"I reached the safe tool-use limit for this request. Please narrow the task and try again.",rounds:4});
+}catch(e){console.error("Agent failed",e?.message||e);return res.status(500).json({error:"Agent request failed. Check provider configuration and server logs."});}});
+
 const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log("JARVIS server listening on "+port));
