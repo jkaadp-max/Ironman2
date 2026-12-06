@@ -42,12 +42,14 @@ button{border:1px solid var(--cyan);background:#0a3348;color:#eafaff;border-radi
 const $=s=>document.querySelector(s), messages=$('#messages'), status=$('#status');
 function clock(){ $('#clock').textContent=new Date().toLocaleString(); } clock(); setInterval(clock,1000);
 let voiceReplies=true, recognition=null, listening=false;
-const DEFAULT_API_URL='https://jarvis-ai-backend-3aip.onrender.com';
- const savedApiUrl=localStorage.getItem('jarvis.apiBaseUrl')||DEFAULT_API_URL;
-$('#api-url').value=savedApiUrl;
+const DEFAULT_API_URL=location.origin;
+ const LEGACY_API_URL='https://jarvis-ai-backend-3aip.onrender.com';
+ let savedApiUrl=localStorage.getItem('jarvis.apiBaseUrl')||'';
+ if(savedApiUrl.replace(/\\/+$/,'')===LEGACY_API_URL){savedApiUrl=DEFAULT_API_URL;localStorage.setItem('jarvis.apiBaseUrl',savedApiUrl);}
+ $('#api-url').value=savedApiUrl||DEFAULT_API_URL;
 function apiBase(){
   const saved=localStorage.getItem('jarvis.apiBaseUrl');
-  return (saved||DEFAULT_API_URL).trim().replace(/\/+$/,'');
+  return (saved||DEFAULT_API_URL).trim().replace(/\\/+$/,'');
 }
 $('#save-api').addEventListener('click',()=>{
   const value=$('#api-url').value.trim().replace(/\/+$/,'');
