@@ -1,25 +1,20 @@
-# FROM: The Town
+# FROM: The Town — 3D prototype
 
-An original browser-playable horror-survival prototype inspired by the eerie small-town mystery and survival atmosphere of the television series *FROM*. It uses original locations and gameplay and does not include the show's scripts, characters, or assets.
-
-## Run
-Open `index.html` in a modern browser. On Android, download the file and open it with Chrome.
+An original first-person 3D mystery-survival game for browser and Android, inspired by the eerie isolated-town atmosphere of *FROM*. It uses original environments and creatures, not the show's characters, dialogue, or assets.
 
 ## Controls
-- WASD / arrow keys or the on-screen directional pad
-- Space / Enter or the INTERACT button near buildings
+- WASD or on-screen arrows to move
+- Drag the screen to look around
+- INTERACT near buildings
+- Shift to move faster on desktop
 
-## Prototype features
-- Small explorable town map
-- Day/night cycle
-- Search buildings for supplies and a protective talisman
-- Creature pursuit after dark
-- Shelter buildings
+## Current 3D prototype
+- Three.js 3D town with roads, houses, trees, lighting and fog
+- First-person camera and mobile touch controls
+- Day/night cycle and a pursuing mysterious creature
+- Searchable buildings, supplies and a protective charm
 
-## Roadmap
-1. Expand the playable map and narrative missions.
-2. Add inventory, clues, NPC dialogue and save/load.
-3. Replace the 2D prototype with a 3D environment.
-4. Add Android packaging and device testing.
+## Android
+The Android wrapper bundles Three.js locally with esbuild, so the game does not depend on a remote Three.js CDN. GitHub Actions builds a debug APK artifact.
 
-This is an early 2D prototype, not a finished 3D Android APK.
+This is an early 3D prototype, not a finished commercial game. Device testing and further optimization are still required.
