@@ -1,15 +1,17 @@
 {
   "name": "from-the-town-android",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
-    "prepare:web": "mkdir -p www && cp ../index.html www/index.html"
+    "prepare:web": "mkdir -p www && cp ../index.html www/index.html && esbuild ../game.js --bundle --format=esm --outfile=www/game.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "three": "^0.180.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3"
+    "@capacitor/cli": "^7.4.3",
+    "esbuild": "^0.25.0"
   }
 }
