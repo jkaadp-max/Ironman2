@@ -1,0 +1,6 @@
+{
+  "appId": "com.fromthetown.game",
+  "appName": "FROM The Town",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
