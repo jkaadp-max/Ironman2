@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>FROM: The Town</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d11;color:#eee;font:15px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.panel{background:#071014dc;border:1px solid #87938b66;border-radius:10px;padding:8px 11px}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:90vw;text-align:center}
+#pad{position:fixed;bottom:16px;left:14px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:4px}
+button{background:#17252be8;color:white;border:1px solid #aab7ad77;border-radius:12px;font-size:19px;touch-action:none}#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#action{position:fixed;right:16px;bottom:28px;padding:14px 18px;font-size:14px}
+#overlay{position:fixed;inset:0;background:#071014ed;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.card{max-width:520px;border:1px solid #87938b66;background:#101b20;padding:26px;border-radius:18px}h1{letter-spacing:2px;font-size:clamp(28px,7vw,46px);margin:0 0 8px}p{line-height:1.55;color:#c7cec8}#start{background:#c7d2c5;color:#101719;border:0;padding:12px 22px;font-weight:700}
+</style></head><body><canvas id="game"></canvas>
+<div id="hud"><div class="panel" id="clock">DAY 1 · 08:00</div><div class="panel" id="bag">Talisman: 0 · Supplies: 0</div></div>
+<div id="msg" class="panel">Explore the town. Find shelter before nightfall.</div>
+<div id="pad"><button id="up">▲</button><button id="left">◀</button><button id="down">▼</button><button id="right">▶</button></div><button id="action">INTERACT</button>
+<div id="overlay"><div class="card"><h1>FROM: THE TOWN</h1><p>A strange road leads to an isolated town surrounded by an endless forest. Search by day, uncover its secrets, and find shelter before night. The woods change after dark.</p><p><b>Controls:</b> WASD / arrow keys or touch pad. Use INTERACT near buildings.</p><button id="start">ENTER THE TOWN</button></div></div>
+<script>
+const c=document.querySelector('#game'),x=c.getContext('2d');let W,H,D=devicePixelRatio||1;
+function resize(){W=c.width=innerWidth*D;H=c.height=innerHeight*D}addEventListener('resize',resize);resize();
+const world={w:1800,h:1300};let p={x:870,y:650},keys={},day=1,mins=480,talisman=0,supplies=0,night=false,inside=false,ended=false;
+const homes=[{x:650,y:500,w:170,h:125,n:'DINER',kind:'supply'},{x:950,y:410,w:150,h:130,n:'COLONIAL HOUSE',kind:'home'},{x:1120,y:700,w:160,h:120,n:'GENERAL STORE',kind:'supply'},{x:480,y:820,w:155,h:120,n:'OLD CHURCH',kind:'charm'},{x:900,y:900,w:170,h:125,n:'SAFE HOUSE',kind:'home'}],searched={};
+const trees=Array.from({length:100},(_,i)=>({x:(i*197+71)%1800,y:(i*313+127)%1300,r:13+i%18})).filter(t=>!homes.some(b=>t.x>b.x-35&&t.x<b.x+b.w+35&&t.y>b.y-35&&t.y<b.y+b.h+35));
+let monster={x:1500,y:180,active:false};
+function say(t){document.querySelector('#msg').textContent=t}
+function nearby(){let b=null,d=1e9;for(const h of homes){let q=Math.hypot(p.x-h.x-h.w/2,p.y-h.y-h.h/2);if(q<d){d=q;b=h}}return d<115?b:null}
+function interact(){let b=nearby();if(!b){say('Nothing nearby. Keep exploring.');return}if(b.kind==='supply'){if(!searched[b.n]){supplies+=2;searched[b.n]=1;say('You found supplies at '+b.n+'.')}else say('This building has already been searched.')}else if(b.kind==='charm'){if(!searched[b.n]){talisman++;searched[b.n]=1;say('You found a protective talisman.')}else say('The church is quiet.')}else{inside=!inside;say(inside?'You are sheltered inside '+b.n+'.':'You step outside. Stay alert.')}} 
+function draw(){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);const vw=W/D,vh=H/D,cx=Math.max(0,Math.min(world.w-vw,p.x-vw/2)),cy=Math.max(0,Math.min(world.h-vh,p.y-vh/2));x.scale(D,D);x.translate(-cx,-cy);
+x.fillStyle=night?'#111b20':'#536052';x.fillRect(0,0,1800,1300);x.strokeStyle='#77776a';x.lineWidth=78;x.beginPath();x.moveTo(0,650);x.lineTo(1800,650);x.moveTo(900,0);x.lineTo(900,1300);x.stroke();
+for(const t of trees){x.fillStyle='#1d3028';x.beginPath();x.arc(t.x,t.y,t.r,0,7);x.fill();x.fillStyle='#304333';x.beginPath();x.arc(t.x-4,t.y-5,t.r*.65,0,7);x.fill()}
+for(const b of homes){x.fillStyle='#292d2b';x.fillRect(b.x,b.y,b.w,b.h);x.fillStyle='#5b5143';x.fillRect(b.x-7,b.y-12,b.w+14,18);x.fillStyle='#d2bd8b';for(let q=b.x+20;q<b.x+b.w-10;q+=45)x.fillRect(q,b.y+30,18,24);x.fillStyle='#eee';x.font='bold 13px system-ui';x.fillText(b.n,b.x+8,b.y+b.h+18)}
+x.fillStyle='#ddd';x.beginPath();x.arc(p.x,p.y,13,0,7);x.fill();if(monster.active&&!inside){x.fillStyle='#07090a';x.beginPath();x.arc(monster.x,monster.y,18,0,7);x.fill();x.fillStyle='#ddd';x.fillRect(monster.x-7,monster.y-4,4,3);x.fillRect(monster.x+4,monster.y-4,4,3)}
+if(night){let g=x.createRadialGradient(p.x,p.y,60,p.x,p.y,390);g.addColorStop(0,'#0000');g.addColorStop(1,'#020609e8');x.fillStyle=g;x.fillRect(cx,cy,vw,vh)}}
+function tick(){if(ended)return;let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0),l=Math.hypot(dx,dy)||1;if(!inside){p.x=Math.max(20,Math.min(1780,p.x+dx/l*2.3));p.y=Math.max(20,Math.min(1280,p.y+dy/l*2.3))}
+mins+=.11;if(mins>=1440){mins=0;day++}let dark=mins>=1140||mins<360;if(dark&&!night){night=true;monster.active=true;say('Night has fallen. Find shelter!')}if(!dark&&night){night=false;monster.active=false;say('Morning has arrived. You survived.')}
+if(monster.active&&!inside){let a=Math.atan2(p.y-monster.y,p.x-monster.x);monster.x+=Math.cos(a)*.72;monster.y+=Math.sin(a)*.72;if(Math.hypot(p.x-monster.x,p.y-monster.y)<30){if(talisman){talisman--;monster.x-=Math.cos(a)*250;monster.y-=Math.sin(a)*250;say('The talisman protected you, but it has faded.')}else{ended=true;document.querySelector('#overlay').style.display='flex';document.querySelector('h1').textContent='LOST IN THE TOWN';document.querySelector('.card p').textContent='You were caught outside after dark. Try a different route and find shelter.';document.querySelector('#start').textContent='TRY AGAIN'}}}
+let hh=Math.floor(mins/60),mm=Math.floor(mins%60);document.querySelector('#clock').textContent='DAY '+day+' · '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');document.querySelector('#bag').textContent='Talisman: '+talisman+' · Supplies: '+supplies;draw();requestAnimationFrame(tick)}
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '||e.key==='Enter')interact()});document.addEventListener('keyup',e=>keys[e.key]=false);
+for(const id of ['up','down','left','right']){let k={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'}[id],el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=false))}
+document.querySelector('#action').onclick=interact;document.querySelector('#start').onclick=()=>{document.querySelector('#overlay').style.display='none';if(ended){p={x:870,y:650};day=1;mins=480;talisman=0;supplies=0;night=false;inside=false;ended=false;monster={x:1500,y:180,active:false};for(let k in searched)delete searched[k];say('Explore the town. Find shelter before nightfall.')}requestAnimationFrame(tick)};
+</script></body></html>
