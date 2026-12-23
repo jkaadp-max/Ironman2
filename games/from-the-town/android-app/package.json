@@ -1,0 +1,15 @@
+{
+  "name": "from-the-town-android",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare:web": "mkdir -p www && cp ../index.html www/index.html"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}
