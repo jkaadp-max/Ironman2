@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
-    "prepare:web": "mkdir -p www && cp ../index.html www/index.html && esbuild ../game.js --bundle --format=esm --outfile=www/game.bundle.js"
+    "prepare:web": "mkdir -p www && cp ../index.html www/index.html && cp ../game.js ./game.js && esbuild game.js --bundle --format=esm --outfile=www/game.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
