@@ -11,7 +11,8 @@ An original first-person 3D mystery-survival game for browser and Android, inspi
 ## Current 3D prototype
 - Three.js 3D town with roads, houses, trees, lighting and fog
 - First-person camera and mobile touch controls
-- Day/night cycle and a pursuing mysterious creature
+- Day/night cycle, with the creature appearing and pursuing the player after dark
+- Daytime town residents who walk around and share short clues; they seek shelter at night
 - Searchable buildings, supplies and a protective charm
 
 ## Android
